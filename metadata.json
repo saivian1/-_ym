@@ -1,0 +1,6 @@
+{
+  "name": "CoWorkAI - 企业级数字员工平台",
+  "description": "一站式智能数字员工协同群聊空间。支持定制岗位代理人（Agent）、绑定办公系统模块接口、装配专属文本脑库，并在群聊消息中通过@机制实时激发执行并同步入库。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
