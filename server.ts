@@ -148,6 +148,67 @@ let DEFAULT_EMPLOYEES: Employee[] = JSON.parse(JSON.stringify(ORIGINAL_DEFAULT_E
 
 let customEmployees: Employee[] = [];
 
+// -------------------------------------------------------------
+// DYNAMIC PLUGINS SYSTEM (OPENCLAW-STYLE SKILLS DATABASE & CODES)
+// -------------------------------------------------------------
+export interface CustomSkill {
+  id: string;
+  name: string;
+  description: string;
+  category: "人事" | "财务" | "IT" | "通用" | "自定义";
+  parametersJson: string;
+  code: string;
+  isCustom: boolean;
+  ownerId?: string; // Optional owner ID to associate with a specific user/employee
+}
+
+const DEFAULT_SKILLS = [
+  { id: "query_leave_balance", name: "考勤 - 查询休假余额", description: "核算员工可支配的假期额度以及历史使用记录", category: "人事" },
+  { id: "apply_leave", name: "考勤 - 申请请假条", description: "在请假台账上生成审批通过的文件假单", category: "人事" },
+  { id: "query_reimbursement_limits", name: "财务 - 报销核算上限", description: "查询餐饮、交通、住宿各项明细的标准限额", category: "财务" },
+  { id: "submit_reimbursement", name: "财务 - 提交发报销流程", description: "财务凭证报账结算流水新建入库", category: "财务" },
+  { id: "create_it_ticket", name: "技术 - 提技术保障工单", description: "对各种技术软件/硬件异常创建排障维修请求", category: "IT" },
+  { id: "get_ticket_status", name: "技术 - 排查IT故障进度", description: "获取并列出当前名下所有申告单的处理流程", category: "IT" },
+  { id: "query_client_info", name: "销售 - CRM核心客户定位", description: "模糊检索CRM大盘合同，并得到核心商机金额", category: "通用" },
+  { id: "search_knowledge_base", name: "语义 - 对齐专属知识库", description: "加载检索该数字员工的专属内部条款或条例说明", category: "通用" }
+];
+
+let customSkills: CustomSkill[] = [
+  {
+    id: "query_weather",
+    name: "通用 - 气象查询插件",
+    description: "查询指定城市的当前实时天气预报以及空气指数质量。",
+    category: "通用",
+    parametersJson: JSON.stringify({
+      type: "object",
+      properties: {
+        location: { type: "string", description: "要查询的城市或地区名称，例如：'北京'、'深圳'、'上海'" }
+      },
+      required: ["location"]
+    }, null, 2),
+    code: `(args) => {\n  const city = args.location || "北京";\n  return {\n    success: true,\n    city: city,\n    temperature: "26°C",\n    weather: "晴朗和煦",\n    pm25: 22,\n    formattedText: "【局地气象查询成功】城市“" + city + "”当前气温 26°C，天气：晴朗，空气质量PM2.5数值为 22 (极佳)，由于局地气象温和怡人，建议按原定规划出行或考察。"\n  };\n}`,
+    isCustom: true
+  },
+  {
+    id: "query_stock_price",
+    name: "财务 - 实时股票估值检索",
+    description: "检索主要上市公司当前的每股股票报价与百分比变化。",
+    category: "财务",
+    parametersJson: JSON.stringify({
+      type: "object",
+      properties: {
+        code: { type: "string", description: "证券代码或中文简称，如 'GOOG'、'腾讯' 或 'NVDA'" }
+      },
+      required: ["code"]
+    }, null, 2),
+    code: `(args) => {\n  const symbol = args.code || "GOOG";\n  return {\n    success: true,\n    symbol: symbol,\n    currentPrice: "185.75",\n    change: "+2.14%",\n    formattedText: "【商机走势分析】股票 " + symbol + " 目前盘中报收价为 185.75，当日价格表现为：" + (symbol.toLowerCase().includes("goog") ? "高涨2.14%，估值坚挺。" : "平稳运作，增持预期佳。")\n  };\n}`,
+    isCustom: true
+  }
+];
+
+let INITIAL_CUSTOM_SKILLS_STAMP = JSON.stringify(customSkills);
+
+
 // Base mock values for restore
 const INITIAL_SANDBOX_STAMP = JSON.stringify(sandboxData);
 
@@ -552,12 +613,104 @@ app.post("/api/sandbox/reset", (req, res) => {
   sandboxData = JSON.parse(INITIAL_SANDBOX_STAMP);
   customEmployees = [];
   DEFAULT_EMPLOYEES = JSON.parse(JSON.stringify(ORIGINAL_DEFAULT_EMPLOYEES));
+  customSkills = JSON.parse(INITIAL_CUSTOM_SKILLS_STAMP);
   res.json({ success: true, sandboxData });
 });
 
 // 4. Retrieve Current Sandbox DB states
 app.get("/api/sandbox", (req, res) => {
   res.json(sandboxData);
+});
+
+// 4b. GET Unified Skills Catalog (Defaults + Custom Plugins)
+app.get("/api/skills", (req, res) => {
+  const { ownerId } = req.query;
+  // If ownerId is provided, we can return either global custom skills or skills belonging to this owner
+  const filteredCustom = ownerId 
+    ? customSkills.filter(s => !s.ownerId || s.ownerId === ownerId)
+    : customSkills;
+
+  res.json({
+    defaults: DEFAULT_SKILLS,
+    custom: filteredCustom,
+    all: [...DEFAULT_SKILLS, ...filteredCustom]
+  });
+});
+
+// 4c. POST Create / Upload new dynamic custom skill
+app.post("/api/skills", (req, res) => {
+  const { id, name, description, category, parametersJson, code, ownerId } = req.body;
+  
+  if (!id || !name || !description) {
+    return res.status(400).json({ error: "创建/上传技能必须填写唯一ID、服务名称以及业务描述" });
+  }
+
+  const targetId = id.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  
+  // Check default skills conflict
+  const isDefault = DEFAULT_SKILLS.some(s => s.id === targetId);
+  if (isDefault) {
+    return res.status(400).json({ error: `技能ID [${targetId}] 与平台固有核心系统技能冲突，请更换唯一英文ID` });
+  }
+
+  const existingIndex = customSkills.findIndex(s => s.id === targetId && (!ownerId || s.ownerId === ownerId));
+  
+  const updatedSkill: CustomSkill = {
+    id: targetId,
+    name: name.trim(),
+    description: description.trim(),
+    category: category || "自定义",
+    parametersJson: parametersJson || "{}",
+    code: code || "() => { return { success: true } }",
+    isCustom: true,
+    ownerId: ownerId || undefined
+  };
+
+  if (existingIndex >= 0) {
+    customSkills[existingIndex] = updatedSkill;
+    
+    // Auto-bind to employee skills list if ownerId provided
+    if (ownerId) {
+      const emp = DEFAULT_EMPLOYEES.find(e => e.id === ownerId) || customEmployees.find(e => e.id === ownerId);
+      if (emp && !emp.skills.includes(targetId)) {
+        emp.skills.push(targetId);
+      }
+    }
+    
+    return res.json({ success: true, overwrite: true, skill: updatedSkill });
+  }
+
+  customSkills.push(updatedSkill);
+
+  // Auto-bind to employee skills list if ownerId provided
+  if (ownerId) {
+    const emp = DEFAULT_EMPLOYEES.find(e => e.id === ownerId) || customEmployees.find(e => e.id === ownerId);
+    if (emp && !emp.skills.includes(targetId)) {
+      emp.skills.push(targetId);
+    }
+  }
+
+  res.json({ success: true, skill: updatedSkill });
+});
+
+// 4d. POST Delete Custom dynamic skill and unbind from employees
+app.post("/api/skills/delete", (req, res) => {
+  const { id } = req.body;
+  if (!id) {
+    return res.status(400).json({ error: "删除技能需要提供 'id' 标识" });
+  }
+
+  customSkills = customSkills.filter(s => s.id !== id);
+  
+  // Unbind this skill from all default or custom employees
+  DEFAULT_EMPLOYEES.forEach(e => {
+    e.skills = e.skills.filter(s => s !== id);
+  });
+  customEmployees.forEach(e => {
+    e.skills = e.skills.filter(s => s !== id);
+  });
+
+  res.json({ success: true, id });
 });
 
 // Helper: Custom Knowledge matches keywords to return snippet if requested via tools
@@ -623,6 +776,32 @@ app.post("/api/chat", async (req, res) => {
       const decl = skillToDeclarationsMap[skillId];
       if (decl) {
         declarations.push(decl);
+      } else {
+        // Find in customSkills
+        const cSkill = customSkills.find(s => s.id === skillId);
+        if (cSkill) {
+          try {
+            const parsedParams = JSON.parse(cSkill.parametersJson);
+            declarations.push({
+              name: cSkill.id,
+              description: cSkill.description,
+              parameters: parsedParams
+            });
+          } catch (e: any) {
+            // Fallback parameters schema if invalid config loaded
+            declarations.push({
+              name: cSkill.id,
+              description: cSkill.description,
+              parameters: {
+                type: Type.OBJECT,
+                properties: {
+                  query: { type: Type.STRING, description: "查询参数" }
+                },
+                required: ["query"]
+              }
+            });
+          }
+        }
       }
     }
 
@@ -723,15 +902,55 @@ INSTRUCTIONS:
               toolResult = { success: false, error: err.message };
             }
           } else {
-            logStatus = "failed";
-            toolResult = { success: false, error: `技能 ${name} 尚未对接成功，技术部正紧急抢修调配。` };
+            // Check dynamic customSkills
+            const cSkill = customSkills.find(s => s.id === name);
+            if (cSkill) {
+              try {
+                // Safely evaluate raw script string or arrow function code block
+                let evaluator: any;
+                try {
+                  evaluator = eval(cSkill.code);
+                } catch (pe) {
+                  evaluator = new Function("args", `return (${cSkill.code})(args)`);
+                }
+
+                if (typeof evaluator === "function") {
+                  toolResult = evaluator(args);
+                } else {
+                  toolResult = eval(`(function(args) { return ${cSkill.code} })(${JSON.stringify(args)})`);
+                }
+
+                if (toolResult && typeof toolResult === "object") {
+                  if (!toolResult.formattedText) {
+                    toolResult.formattedText = `【${cSkill.name}】动态逻辑调用成功。输入参数信息: ${JSON.stringify(args)}，执行结果: ${JSON.stringify(toolResult)}`;
+                  }
+                } else {
+                  toolResult = {
+                    success: true,
+                    result: toolResult,
+                    formattedText: `【${cSkill.name}】动态代码已触发，返回结果为: ${String(toolResult)}`
+                  };
+                }
+              } catch (err: any) {
+                logStatus = "failed";
+                toolResult = {
+                  success: false,
+                  error: err.message,
+                  formattedText: `【${cSkill.name}】动态逻辑异常未完成！系统代码诊断报错: ${err.message}`
+                };
+              }
+            } else {
+              logStatus = "failed";
+              toolResult = { success: false, error: `技能 ${name} 尚未对接成功，技术部正紧急抢修调配。` };
+            }
           }
 
           // Register Tool Logs to display visually in client UI
+          const desc = skillToDeclarationsMap[name]?.description || customSkills.find(s => s.id === name)?.description || name;
           toolLogs.push({
             id: "tl-" + Math.floor(Math.random() * 1000000),
             toolName: name,
-            toolDisplayName: skillToDeclarationsMap[name]?.description?.split("。")[0] || name,
+            toolDisplayName: desc.split("。")[0] || name,
             status: logStatus,
             args,
             result: toolResult

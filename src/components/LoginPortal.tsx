@@ -119,8 +119,8 @@ export default function LoginPortal({
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#F5F5F0]" />
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider font-serif italic text-[#F5F5F0]">CoWork.01 用户主登录与自助入职中心</h3>
-              <p className="text-[9px] text-[#F5F5F0]/65 tracking-widest font-mono">SECURE LOGIN & SELF-SERVICE ENTRY HARDWARE</p>
+              <h3 className="text-base font-black uppercase tracking-wider font-serif italic text-[#F5F5F0]">CoWork.01 用户主登录与自助入职中心</h3>
+              <p className="text-[10px] text-[#F5F5F0]/80 tracking-widest font-mono font-medium">SECURE LOGIN & SELF-SERVICE ENTRY HARDWARE</p>
             </div>
           </div>
           <button
@@ -134,17 +134,17 @@ export default function LoginPortal({
         </div>
 
         {/* Tab Selection */}
-        <div className="flex border-b border-black bg-[#F5F5F0] text-xs font-semibold shrink-0">
+        <div className="flex border-b border-black bg-[#F5F5F0] text-sm font-semibold shrink-0">
           <button
             type="button"
             onClick={() => { setActiveTab("login"); setRegError(""); }}
-            className={`flex-1 py-3 text-center border-r border-black uppercase tracking-wider font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`flex-1 py-3 text-center border-r border-[#666666] uppercase tracking-wider font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "login" 
                 ? "bg-white text-black font-black" 
-                : "text-zinc-500 hover:text-black hover:bg-zinc-100"
+                : "text-zinc-550 text-slate-500 hover:text-black hover:bg-zinc-100"
             }`}
           >
-            <UserCheck className="w-4 h-4" />
+            <UserCheck className="w-4.5 h-4.5 text-indigo-600" />
             <span>1. 切换登录已有员工/科员</span>
           </button>
           
@@ -154,11 +154,11 @@ export default function LoginPortal({
             className={`flex-1 py-3 text-center uppercase tracking-wider font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === "register" 
                 ? "bg-white text-black font-black" 
-                : "text-zinc-500 hover:text-black hover:bg-zinc-100"
+                : "text-zinc-550 text-slate-500 hover:text-black hover:bg-zinc-100"
             }`}
           >
-            <UserPlus className="w-4 h-4 text-emerald-600" />
-            <span className="text-emerald-700">2. 新人自助注册账号入职</span>
+            <UserPlus className="w-4.5 h-4.5 text-emerald-600" />
+            <span className="text-[#15803d]">2. 新人自助注册账号入职</span>
           </button>
         </div>
 
@@ -168,13 +168,14 @@ export default function LoginPortal({
           {/* TAB 1: EXISTING EMPLOYEES GRID FOR LOGIN */}
           {activeTab === "login" && (
             <div className="space-y-4">
-              <div className="p-3 bg-[#F5F5F0] border border-black/40 text-[11px] leading-relaxed text-zinc-700 font-serif italic">
+              <div className="p-3.5 bg-[#F5F5F0] border border-black/40 text-xs leading-relaxed text-zinc-700 font-serif italic">
                 🔑 在此切换您模拟操作、发言的员工账号。登录对应的账户后，您可以在左侧资产面板维护修改“我自己的”系统链接技能、专家画像说明以及对齐脑库。在主群聊里发表的消息，也将代表所登录的角色身份。
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {employees.map((emp) => {
                   const isCurrent = emp.id === currentEmployeeId;
+                  const isChosen = activeTab === "login" && isCurrent;
                   return (
                     <button
                       key={emp.id}
@@ -183,28 +184,28 @@ export default function LoginPortal({
                         onSelectEmployeeId(emp.id);
                         onClose();
                       }}
-                      className={`text-left p-3.5 border transition-all flex items-start gap-3.5 cursor-pointer hover:border-black hover:shadow-xs rounded-none ${
+                      className={`text-left p-4 border transition-all flex items-start gap-3.5 cursor-pointer hover:border-black hover:shadow-xs rounded-none ${
                         isCurrent 
-                          ? "bg-[#F5F5F0] border-2 border-black ring-1 ring-black/5" 
+                          ? "bg-[#F5F5F0] border-2 border-black ring-1 ring-black/5 font-bold" 
                           : "bg-white border-black/35"
                       }`}
                     >
-                      <div className="w-10 h-10 shrink-0 border border-black bg-white flex items-center justify-center text-xl select-none">
+                      <div className="w-11 h-11 shrink-0 border border-black bg-white flex items-center justify-center text-2xl select-none">
                         {emp.avatar}
                       </div>
 
-                      <div className="flex-1 min-w-0 font-sans">
-                        <div className="flex items-center justify-between mb-0.5">
-                          <span className="font-extrabold text-[#1a1a1a] text-xs truncate uppercase flex items-center gap-1">
+                      <div className="flex-1 min-w-0 font-sans text-xs">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-extrabold text-[#1a1a1a] text-sm truncate uppercase flex items-center gap-1">
                             <span>{emp.name}</span>
-                            {isCurrent && <span className="text-[8px] bg-emerald-800 text-white rounded-xs px-1 scale-90 font-mono">ME</span>}
+                            {isCurrent && <span className="text-[9px] bg-emerald-800 text-white rounded-xs px-1.5 font-mono">ME</span>}
                           </span>
-                          <span className="text-[8px] bg-black text-[#F5F5F0] px-1 font-semibold truncate uppercase">
+                          <span className="text-[10px] bg-black text-[#F5F5F0] px-1.5 py-0.5 font-bold truncate uppercase tracking-wider">
                             {emp.department}
                           </span>
                         </div>
-                        <p className="text-[10px] text-zinc-650 font-serif italic mb-1.5 truncate">{emp.role}</p>
-                        <p className="text-[10px] text-zinc-400 line-clamp-1">{emp.bio}</p>
+                        <p className="text-xs text-zinc-600 font-serif italic mb-1.5 truncate">{emp.role}</p>
+                        <p className="text-xs text-zinc-500 line-clamp-1">{emp.bio}</p>
                       </div>
                     </button>
                   );

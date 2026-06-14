@@ -16,6 +16,7 @@ import {
 
 export default function App() {
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [skillsList, setSkillsList] = useState<any[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [currentEmployeeId, setCurrentEmployeeId] = useState<string>("emp-boss");
   const [showLoginPortal, setShowLoginPortal] = useState<boolean>(false);
@@ -60,6 +61,10 @@ export default function App() {
       const sandRes = await fetch("/api/sandbox");
       const sandData = await sandRes.json();
       setSandboxData(sandData);
+
+      const skillsRes = await fetch("/api/skills");
+      const skillsData = await skillsRes.json();
+      setSkillsList(skillsData.all || []);
     } catch (err) {
       console.error("初始化数据失败:", err);
     }
@@ -256,19 +261,19 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#F5F5F0] font-sans text-[#1A1A1A] overflow-hidden p-3" id="applet-viewport-frame">
+    <div className="flex flex-col h-screen w-screen bg-slate-50/50 font-sans text-slate-800 overflow-hidden p-3.5" id="applet-viewport-frame">
       
       {/* GLOBAL BRAND TOP NAVIGATION BAR / EDITORIAL HEAD */}
-      <header className="h-16 bg-white text-[#1A1A1A] flex items-center justify-between px-6 shrink-0 border border-black mb-3">
+      <header className="h-16 bg-white text-slate-800 flex items-center justify-between px-6 shrink-0 border border-slate-200/80 rounded-xl shadow-xs mb-3">
         <div className="flex items-center gap-4">
-          <div className="text-2xl font-serif italic font-semibold tracking-tighter">COWORK.01</div>
-          <div className="h-6 w-[1px] bg-black"></div>
+          <div className="text-2xl font-sans font-black tracking-tight text-indigo-600 bg-indigo-50/70 px-3 py-1 rounded-lg">CoWork<span className="text-slate-800 font-medium">.01</span></div>
+          <div className="h-6 w-[1px] bg-slate-200"></div>
           <div>
-            <h1 className="text-xs uppercase tracking-widest font-extrabold flex items-center gap-2">
+            <h1 className="text-xs uppercase tracking-wider font-black flex items-center gap-2 text-slate-700">
               <span>Enterprise Digital Workspace</span> 
-              <span className="text-[9px] bg-black text-[#F5F5F0] font-mono px-1.5 py-0.2 rounded-sm tracking-wider">SECURE CONTEXT</span>
+              <span className="text-[10px] bg-indigo-600 text-white font-mono px-2 py-0.5 rounded-sm tracking-wider font-medium">ACTIVE SHELL</span>
             </h1>
-            <p className="text-[10px] opacity-60 mt-0.5">数字员工协同平台 — 对齐流程与本地专属数据库管控</p>
+            <p className="text-[10px] text-slate-500 mt-0.5">数字员工协同平台 — 专属知识脑库对齐与全自动化后台接口调用</p>
           </div>
         </div>
 
@@ -277,38 +282,38 @@ export default function App() {
           <button
             onClick={() => setShowSandbox(!showSandbox)}
             id="toggle-sandbox-visibility"
-            className={`flex items-center gap-1.5 px-4 py-1.5 text-[10px] uppercase tracking-wider font-extrabold border cursor-pointer transition-all ${
+            className={`flex items-center gap-1.5 px-4 py-1.5 text-[10px] uppercase tracking-wider font-extrabold border rounded-lg cursor-pointer transition-all ${
               showSandbox
-                ? "bg-black text-white border-black hover:bg-[#2A2A2A]"
-                : "bg-white text-[#1A1A1A] border-black hover:bg-neutral-100"
+                ? "bg-slate-900 text-white border-slate-900 hover:bg-slate-800 shadow-sm"
+                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
             }`}
           >
             <Database className="w-3.5 h-3.5" />
             <span>{showSandbox ? "收起沙箱" : "展开沙箱"}</span>
           </button>
           
-          <div className="h-6 w-px bg-black opacity-25"></div>
+          <div className="h-6 w-px bg-slate-200 opacity-80"></div>
 
           <button
             onClick={() => setShowLoginPortal(true)}
             id="btn-trigger-login-portal"
-            className="flex items-center gap-1.5 border border-black p-1 bg-[#F5F5F0] hover:bg-neutral-100 transition-all cursor-pointer font-sans"
+            className="flex items-center gap-1.5 border border-slate-200 rounded-lg p-1.5 bg-slate-50/50 hover:bg-slate-100/80 transition-all cursor-pointer font-sans"
           >
-            <span className="text-[9px] font-extrabold text-zinc-550 uppercase tracking-wider pl-1.5 shrink-0">🔑 身份切换 & 注册:</span>
-            <div className="bg-white text-[11px] font-extrabold border border-black py-0.5 px-2 flex items-center gap-1.5 shadow-sm text-black">
+            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest pl-1.5 shrink-0">🔑 当前登录:</span>
+            <div className="bg-white text-xs font-black border border-slate-200 rounded-md py-1 px-3.5 flex items-center gap-1.5 shadow-xs text-slate-800 hover:text-indigo-600 transition-colors">
               <span>{currentEmployee?.avatar}</span>
               <span>{currentEmployee?.name}</span>
-              <span className="text-[8px] bg-black text-white px-1 ml-1 rounded-sm tracking-wide font-normal">{currentEmployee?.role}</span>
+              <span className="text-[9px] bg-indigo-50 border border-indigo-100/50 text-indigo-600 px-1.5 py-0.5 rounded-sm tracking-wide font-semibold">{currentEmployee?.role}</span>
             </div>
           </button>
         </div>
       </header>
 
       {/* CORE SPLIT WORKSPACE INTERFACE */}
-      <div className="flex-1 flex overflow-hidden w-full relative gap-3">
+      <div className="flex-1 flex overflow-hidden w-full relative gap-3.5">
         
         {/* Pane 1: Employee Directory Hub (Left sidebar) */}
-        <div className="w-[320px] lg:w-[380px] shrink-0 h-full overflow-hidden border border-black bg-white">
+        <div className="w-[320px] lg:w-[380px] shrink-0 h-full overflow-hidden border border-slate-200 bg-white rounded-xl shadow-xs">
           <EmployeeHub
             employees={employees}
             selectedEmployee={selectedEmployee}
@@ -317,11 +322,13 @@ export default function App() {
             isAdding={isSending}
             currentEmployeeId={currentEmployeeId}
             onUpdateEmployee={handleUpdateEmployee}
+            skillsList={skillsList}
+            onSkillsUpdated={fetchData}
           />
         </div>
 
         {/* Pane 2: Group Chat Channel Workspace (Center hub) */}
-        <div className="flex-1 h-full overflow-hidden border border-black bg-white">
+        <div className="flex-1 h-full overflow-hidden border border-slate-200 bg-white rounded-xl shadow-xs">
           <ChatChannel
             messages={messages}
             employees={employees}
@@ -332,7 +339,7 @@ export default function App() {
 
         {/* Pane 3: Enterprise Database Sandbox Panel (Right admin bar) */}
         {showSandbox && (
-          <div className="w-[340px] xl:w-[420px] shrink-0 h-full overflow-hidden animate-slide-in border border-black bg-white">
+          <div className="w-[340px] xl:w-[420px] shrink-0 h-full overflow-hidden animate-slide-in border border-slate-200 bg-white rounded-xl shadow-xs">
             <SandboxPanel
               data={sandboxData}
               onReset={handleResetSandbox}
