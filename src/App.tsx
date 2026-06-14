@@ -332,6 +332,7 @@ export default function App() {
           <ChatChannel
             messages={messages}
             employees={employees}
+            skillsList={skillsList}
             onSendMessage={handleSendMessage}
             isSending={isSending}
           />

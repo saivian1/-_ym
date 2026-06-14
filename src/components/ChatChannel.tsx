@@ -5,12 +5,16 @@ import {
   Terminal, 
   BrainCircuit, 
   Info,
-  Layers
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  Users
 } from "lucide-react";
 
 interface ChatChannelProps {
   messages: ChatMessage[];
   employees: Employee[];
+  skillsList: any[];
   onSendMessage: (text: string) => void;
   isSending: boolean;
 }
@@ -27,11 +31,21 @@ const TEMPLATE_PROMPTS = [
 export default function ChatChannel({
   messages,
   employees,
+  skillsList,
   onSendMessage,
   isSending
 }: ChatChannelProps) {
   const [inputText, setInputText] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  
+  // Collapsible panel for Group Members ("群成员可以展开")
+  const [isMembersExpanded, setIsMembersExpanded] = useState(false);
+
+  // States for mention autocomplete list
+  const [showMentionDropdown, setShowMentionDropdown] = useState(false);
+  const [mentionSearchQuery, setMentionSearchQuery] = useState("");
+  const [mentionIndex, setMentionIndex] = useState(-1);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
 
   // Auto scroll to bottom
   useEffect(() => {
@@ -45,6 +59,7 @@ export default function ChatChannel({
     if (!inputText.trim() || isSending) return;
     onSendMessage(inputText);
     setInputText("");
+    setShowMentionDropdown(false);
   };
 
   const handleAppendMention = (name: string) => {
@@ -57,6 +72,88 @@ export default function ChatChannel({
   const handleApplyTemplate = (text: string) => {
     setInputText(text);
   };
+
+  const getSkillName = (skillId: string) => {
+    const s = skillsList.find((x) => x.id === skillId);
+    return s ? s.name : skillId;
+  };
+
+  // Safe input onChange handler to support autocomplete
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setInputText(value);
+
+    // Track cursor location (selectionStart)
+    const cursor = e.target.selectionStart || 0;
+    const textBeforeCursor = value.substring(0, cursor);
+    
+    // Find the last index of '@' before the cursor
+    const lastAtIdx = textBeforeCursor.lastIndexOf("@");
+    if (lastAtIdx !== -1) {
+      const afterAt = textBeforeCursor.substring(lastAtIdx + 1);
+      // Ensure there are no spaces between '@' and the cursor (the user is typing a active handle)
+      if (!afterAt.includes(" ")) {
+        setMentionSearchQuery(afterAt);
+        setShowMentionDropdown(true);
+        setMentionIndex(lastAtIdx);
+        setActiveSuggestionIdx(0);
+        return;
+      }
+    }
+    setShowMentionDropdown(false);
+  };
+
+  // Keyboard navigation inside input box for suggestion popover
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (showMentionDropdown && filteredCandidates.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveSuggestionIdx((prev) => (prev + 1) % filteredCandidates.length);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveSuggestionIdx((prev) => (prev - 1 + filteredCandidates.length) % filteredCandidates.length);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const selected = filteredCandidates[activeSuggestionIdx];
+        handleSelectMention(selected.name);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        setShowMentionDropdown(false);
+      }
+    }
+  };
+
+  // Append/Replace selected employee mention cleanly
+  const handleSelectMention = (empName: string) => {
+    if (mentionIndex !== -1) {
+      const value = inputText;
+      const beforeAt = value.substring(0, mentionIndex);
+      const afterAt = value.substring(mentionIndex);
+      const firstSpaceInRemainder = afterAt.indexOf(" ");
+      const remainder = firstSpaceInRemainder !== -1 ? afterAt.substring(firstSpaceInRemainder) : "";
+      
+      const newVal = beforeAt + `@${empName} ` + remainder.trimStart();
+      setInputText(newVal);
+    } else {
+      setInputText((prev) => {
+        const trimmed = prev.trim();
+        return prev.includes(`@${empName}`) ? prev : `${trimmed} @${empName} `.trimStart();
+      });
+    }
+    setShowMentionDropdown(false);
+  };
+
+  // Define candidate list for mention dropdown searching
+  const mentionCandidates = [
+    { id: "boss-helper", name: "CoWorkAI助手", avatar: "🤖", department: "系统总管", role: "智能总管", skills: [] },
+    ...employees
+  ];
+
+  const filteredCandidates = mentionCandidates.filter(c => 
+    c.name.toLowerCase().includes(mentionSearchQuery.toLowerCase()) ||
+    c.role.toLowerCase().includes(mentionSearchQuery.toLowerCase()) ||
+    c.department.toLowerCase().includes(mentionSearchQuery.toLowerCase())
+  );
 
   return (
     <div className="flex flex-col h-full bg-slate-50/20 select-none text-slate-805" id="chat-channel-root">
@@ -78,11 +175,93 @@ export default function ChatChannel({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-extrabold text-slate-700 shadow-2xs">
-          <Layers className="w-4 h-4 text-slate-500" />
+        <button
+          onClick={() => setIsMembersExpanded(!isMembersExpanded)}
+          id="btn-toggle-members-panel"
+          className={`flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-250 rounded-lg px-3 py-1.5 text-xs font-black text-slate-700 shadow-2xs cursor-pointer transition-all active:scale-95`}
+        >
+          <Users className="w-4 h-4 text-indigo-600" />
           <span>群成员: {employees.length + 1} 人</span>
-        </div>
+          {isMembersExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
       </div>
+
+      {/* Collapsible expanded Group Members panel */}
+      {isMembersExpanded && (
+        <div className="bg-slate-50 border-b border-indigo-100/55 p-4.5 animate-slide-in relative shrink-0">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <span>👥 数智协作组成员列表 ({employees.length + 1} 位代理)</span>
+            </h2>
+            <button 
+              onClick={() => setIsMembersExpanded(false)}
+              className="text-slate-400 hover:text-indigo-600 text-[10px] font-black uppercase tracking-wider bg-transparent border-none cursor-pointer"
+            >
+              关闭面板
+            </button>
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[160px] overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
+            {/* System general bot */}
+            <div 
+              onClick={() => handleSelectMention("CoWorkAI助手")} 
+              className="bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-xs rounded-xl p-3 cursor-pointer transition-all flex flex-col justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-lg">🤖</div>
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-slate-900 truncate">CoWorkAI助手</div>
+                  <div className="text-[9px] text-indigo-600 uppercase font-black tracking-wider">系统总管</div>
+                </div>
+              </div>
+              <div className="mt-2 pt-1 border-t border-slate-100">
+                <p className="text-[9px] text-slate-500 leading-tight">调度引导、全局系统业务复位及状态诊断。</p>
+              </div>
+            </div>
+
+            {/* Other active digital workers */}
+            {employees.map((emp) => (
+              <div 
+                key={emp.id}
+                onClick={() => handleSelectMention(emp.name)}
+                className="bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-xs rounded-xl p-3 cursor-pointer transition-all flex flex-col justify-between group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-150 flex items-center justify-center text-lg">{emp.avatar}</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-slate-900 truncate group-hover:text-indigo-600 transition-colors flex items-center gap-1.5">
+                      <span>{emp.name}</span>
+                      {emp.isCustom && (
+                        <span className="text-[8px] bg-indigo-50 text-indigo-600 px-1 rounded-sm scale-90">CUSTOM</span>
+                      )}
+                    </div>
+                    <div className="text-[9px] text-slate-500 font-extrabold truncate uppercase tracking-tight">{emp.department} · {emp.role}</div>
+                  </div>
+                </div>
+                
+                <div className="mt-2 pt-1.5 border-t border-slate-100 space-y-1">
+                  <p className="text-[9px] text-slate-500 leading-normal line-clamp-1 group-hover:line-clamp-none transition-all">{emp.bio}</p>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {emp.skills.length === 0 ? (
+                      <span className="text-[8px] bg-amber-50 text-amber-600 px-1 rounded-sm">暂无技能绑接</span>
+                    ) : (
+                      emp.skills.map((sId) => {
+                        const sName = getSkillName(sId);
+                        const shortName = sName.includes(" - ") ? sName.split(" - ")[1] : sName;
+                        return (
+                          <span key={sId} className="text-[8px] font-sans bg-slate-50 text-slate-600 px-1 py-0.5 rounded-sm font-semibold truncate max-w-full" title={sName}>
+                            ⚡ {shortName}
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Messages Scroll Feed Area */}
       <div 
@@ -253,46 +432,106 @@ export default function ChatChannel({
 
       {/* Message Entering Area */}
       <div className="p-4.5 border-t border-slate-100 bg-white relative shrink-0">
-        {/* Dropdown mentioning button above box */}
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-500">召唤岗位代理 / Mentions:</span>
-          <div className="flex flex-wrap gap-1.5">
-            {employees.map((emp) => (
-              <button
-                key={emp.id}
-                type="button"
-                onClick={() => handleAppendMention(emp.name)}
-                id={`btn-quick-mention-${emp.name}`}
-                className="text-xs bg-slate-50 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white border border-slate-100 rounded-lg text-slate-750 px-3 py-1 font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-3xs border-slate-200"
-              >
-                <span className="text-sm">{emp.avatar}</span>
-                <span>@{emp.name}</span>
-              </button>
-            ))}
+        {/* Mention Suggestions Popover */}
+        {showMentionDropdown && filteredCandidates.length > 0 && (
+          <div className="absolute left-4.5 bottom-[calc(100%-8px)] z-50 w-76 bg-white border border-indigo-100 rounded-2xl shadow-xl p-2 animate-fade-in divide-y divide-slate-100 max-h-56 overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
+            <div className="px-3 py-1.5 text-[10px] font-black uppercase text-slate-400 tracking-wider flex justify-between items-center pb-2 border-b border-slate-100">
+              <span className="flex items-center gap-1.5">💡 按首字母或职位快速过滤</span>
+              <span className="font-mono bg-slate-100 px-1.5 py-0.5 text-slate-500 rounded text-[9px]">↑↓ 选择 [Enter] 确定</span>
+            </div>
+            
+            <div className="pt-2 space-y-0.5">
+              {filteredCandidates.map((cand, candIdx) => {
+                const isActive = candIdx === activeSuggestionIdx;
+                return (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    onClick={() => handleSelectMention(cand.name)}
+                    onMouseEnter={() => setActiveSuggestionIdx(candIdx)}
+                    className={`w-full text-left flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border-none ${
+                      isActive 
+                        ? "bg-slate-900 text-white shadow-xs" 
+                        : "bg-transparent text-slate-700 hover:bg-slate-100/90"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-sm shrink-0">{cand.avatar}</span>
+                      <div className="truncate min-w-0">
+                        <div className={`truncate font-black text-xs ${isActive ? "text-white" : "text-slate-800"}`}>
+                          @{cand.name}
+                        </div>
+                        <div className={`text-[10px] font-semibold truncate ${isActive ? "text-slate-400" : "text-slate-450"}`}>
+                          {cand.department} · {cand.role}
+                        </div>
+                      </div>
+                    </div>
+                    {isActive ? (
+                      <span className="text-[9px] bg-indigo-600 text-white font-mono px-1.5 rounded-sm py-0.2 tracking-wide uppercase scale-90">GO</span>
+                    ) : (
+                      cand.skills && cand.skills.length > 0 ? (
+                        <span className="text-[9px] text-slate-400 font-mono bg-slate-50 px-1.5 py-0.5 rounded-sm">
+                          {cand.skills.length} 技能
+                        </span>
+                      ) : (
+                        <span className="text-[9px] text-slate-400 font-mono">系统</span>
+                      )
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Form elements */}
-        <form onSubmit={handleSend} className="flex gap-2 w-full">
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            disabled={isSending}
-            placeholder='在此输入派工留言，例如输入 "@阿账 帮我报销 120 元的交通费" 后回车发送'
-            id="input-chat-message"
-            className="flex-1 text-sm py-3.5 px-4.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-850 bg-white placeholder:text-slate-400"
-          />
-          <button
-            type="submit"
-            disabled={!inputText.trim() || isSending}
-            id="btn-submit-message"
-            className="px-6 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-40 select-none uppercase tracking-wide text-sm font-black shrink-0 border border-indigo-600 rounded-xl shadow-xs hover:shadow-sm"
-          >
-            <Send className="w-4 h-4" />
-            <span>发送消息</span>
-          </button>
-        </form>
+        {/* Dropdown mentioning button above box */}
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-500">快速召唤代理 / Click to Mention:</span>
+            <div className="flex flex-wrap gap-1.5">
+              {employees.map((emp) => (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => handleAppendMention(emp.name)}
+                  id={`btn-quick-mention-${emp.name}`}
+                  className="text-xs bg-slate-50 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white border border-slate-150 rounded-lg text-slate-750 px-3 py-1 font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-3xs"
+                >
+                  <span className="text-sm">{emp.avatar}</span>
+                  <span>@{emp.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Tip */}
+          <span className="hidden md:inline text-[10px] font-black text-indigo-600 uppercase tracking-wider bg-indigo-50 border border-indigo-100/50 px-2.5 py-1 rounded-lg">
+            💡 支持直接在输入框中输入 @ 触发智能联想
+          </span>
+        </div>
+ 
+         {/* Form elements */}
+         <form onSubmit={handleSend} className="flex gap-2 w-full">
+           <input
+             type="text"
+             value={inputText}
+             onChange={handleInputChange}
+             onKeyDown={handleInputKeyDown}
+             disabled={isSending}
+             placeholder='输入句首 @ 字召唤专家配合，如 "@阿账 帮我提报销 120 元" 或 "@小晴 帮我请假"'
+             id="input-chat-message"
+             className="flex-1 text-sm py-3.5 px-4.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-850 bg-white placeholder:text-slate-400 font-medium"
+             autoComplete="off"
+           />
+           <button
+             type="submit"
+             disabled={!inputText.trim() || isSending}
+             id="btn-submit-message"
+             className="px-6 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-40 select-none uppercase tracking-wide text-sm font-black shrink-0 border border-indigo-600 rounded-xl shadow-xs hover:shadow-sm"
+           >
+             <Send className="w-4 h-4" />
+             <span>发送消息</span>
+           </button>
+         </form>
       </div>
     </div>
   );
